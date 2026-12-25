@@ -265,18 +265,18 @@ function render(){
   ].map(([k, v, s, hot]) => `<div class="kpi"><small>${esc(k)}</small><div class="big ${hot ? 'hotv' : ''}">${esc(v)}</div><small>${esc(s)}</small></div>`).join('');
 
   // futures table
-  const cols = [['venue','Venue'],['name','Contract'],['days','Days'],['mark','Mark'],['index','Index'],['pts','Basis pts'],['ann','Annualised'],['oi','Open int.']];
+  const cols = [['venue','Venue'],['name','Contract'],['days','Days'],['ann','Annualised'],['pts','Basis pts'],['oi','Open int.'],['mark','Mark'],['index','Index']];
   const sorted = [...shown].sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
     return (typeof x === 'string' ? x.localeCompare(y) : (x ?? -Infinity) - (y ?? -Infinity)) * sortDir;
   });
   const dp = asset === 'BTC' ? 1 : 2;
   $('futTable').innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th ${k === sortKey ? `aria-sort="${sortDir > 0 ? 'ascending' : 'descending'}"` : ''}><button data-k="${k}">${l}</button></th>`).join('')}</tr></thead><tbody>${
-    sorted.map(r => `<tr class="${r === best ? 'best' : ''}"><td>${esc(r.venue)}${r.src === 'snapshot' ? '*' : ''}</td><td class="name">${esc(r.name)}</td><td>${Math.round(r.days)}</td><td>${usd(r.mark, dp)}</td><td>${usd(r.index, dp)}</td><td class="${r.pts < 0 ? 'neg' : ''}">${usd(r.pts, dp)}</td><td class="${r.ann < 0 ? 'neg' : ''}">${pct(r.ann)}</td><td>${mUsd(r.oi)}</td></tr>`).join('')
+    sorted.map(r => `<tr class="${r === best ? 'best' : ''}"><td>${esc(r.venue)}${r.src === 'snapshot' ? '*' : ''}</td><td class="name">${esc(r.name)}</td><td>${Math.round(r.days)}</td><td class="${r.ann < 0 ? 'neg' : ''}">${pct(r.ann)}</td><td class="${r.pts < 0 ? 'neg' : ''}">${usd(r.pts, dp)}</td><td>${mUsd(r.oi)}</td><td>${usd(r.mark, dp)}</td><td>${usd(r.index, dp)}</td></tr>`).join('')
     || `<tr><td colspan="8">No dated futures available.</td></tr>`}</tbody>`;
 
-  $('fundTable').innerHTML = `<thead><tr><th>Venue</th><th>Perpetual</th><th>Rate</th><th>Every</th><th>Annualised</th><th>Next payment</th></tr></thead><tbody>${
-    [...fr].sort((a, b) => b.ann - a.ann).map(r => `<tr class="${r === bestF ? 'best' : ''}"><td>${esc(r.venue)}${r.src === 'snapshot' ? '*' : ''}</td><td class="name">${esc(r.name)}</td><td class="${r.rate < 0 ? 'neg' : ''}">${pct(r.rate, 4)}</td><td>${r.ih}h</td><td class="${r.ann < 0 ? 'neg' : ''}">${pct(r.ann)}</td><td>${r.next ? fmtT(r.next) : '–'}</td></tr>`).join('')
+  $('fundTable').innerHTML = `<thead><tr><th>Venue</th><th>Perpetual</th><th>Annualised</th><th>Rate</th><th>Every</th><th>Next payment</th></tr></thead><tbody>${
+    [...fr].sort((a, b) => b.ann - a.ann).map(r => `<tr class="${r === bestF ? 'best' : ''}"><td>${esc(r.venue)}${r.src === 'snapshot' ? '*' : ''}</td><td class="name">${esc(r.name)}</td><td class="${r.ann < 0 ? 'neg' : ''}">${pct(r.ann)}</td><td class="${r.rate < 0 ? 'neg' : ''}">${pct(r.rate, 4)}</td><td>${r.ih}h</td><td>${r.next ? fmtT(r.next) : '–'}</td></tr>`).join('')
     || `<tr><td colspan="6">No funding data available.</td></tr>`}</tbody>`;
   $('foot').textContent = (all.some(r => r.src === 'snapshot') ? '* from the saved snapshot. ' : '') + 'Public data from Deribit, OKX, Binance, Bybit and Bitget. No keys, read only. Times are in your local time.';
 
