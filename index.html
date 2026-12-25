@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto basis and funding monitor</title>
+<meta name="claude:search" content="A monitor of BTC and ETH futures basis and perpetual funding rates across crypto exchanges such as Deribit, OKX, Binance, Bybit and Bitget. It annualises the basis of each dated future like FX forward points, draws the term structure as a chart, and ranks where carry is highest in a sortable table. Ice blue and ink layout with a pink accent; also called a cash-and-carry or futures curve dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#4a6470,#9fbfcb);--line:light-dark(#b9d7e2,#1d4252);--panel:light-dark(#ffffff,#0b2d3b);--hot:#ff2e7e;--c1:light-dark(#06222e,#dff1f7);--c2:#ff2e7e;--c3:light-dark(#b07a00,#f5c24a);--c4:light-dark(#0f8a8a,#4fd1c5);--c5:light-dark(#6a4cc2,#b59cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+h1{font-size:clamp(30px,5.4vw,50px);line-height:1.05;margin:0 0 12px;max-width:22ch}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+main{max-width:1240px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left)) 40px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{font:600 15px Inter,sans-serif;min-height:44px;min-width:70px;padding:0 18px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,th button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.status{font-size:14px;color:var(--soft);margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.chip{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.chip b{font-weight:600}
+.chip.down{opacity:.6}
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.chart{background:var(--panel);border-radius:14px;padding:12px 8px 6px;margin-left:calc(-1*max(16px,env(safe-area-inset-left)));border-radius:0 14px 14px 0}
+@media(min-width:821px){.chart{margin-left:0;border-radius:14px}}
+svg{display:block;width:100%;height:340px}
+svg text{fill:var(--soft);font:12px Inter,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;padding:4px 10px 6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kpi{border-top:2px solid var(--ink);padding-top:8px}
+.kpi .big{font-size:30px;line-height:1.1}
+.kpi .hotv{color:var(--hot)}
+.kpi small{display:block;font-size:13px;color:var(--soft)}
+section{margin-top:34px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th button{all:unset;cursor:pointer;font-weight:600;min-height:32px}
+th[aria-sort] button::after{content:" ▾"}th[aria-sort=ascending] button::after{content:" ▴"}
+tr.best td{background:color-mix(in srgb,var(--hot) 14%,transparent);font-weight:600}
+td.neg{color:light-dark(#b0123f,#ff8fb3)}
+label.f{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px;cursor:pointer}
+label.f select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px}
+.note{font-size:14px;color:var(--soft)}
+.fx{background:var(--panel);border-radius:14px;padding:16px 18px}
+.fx code{font-size:15px}
+footer{margin-top:30px;font-size:13px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.scroll .name{position:sticky;inset-inline-start:0;background:var(--bg)}svg{height:280px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="seg" role="group" aria-label="Asset">
+      <button id="aBTC" aria-pressed="true">BTC</button>
+      <button id="aETH" aria-pressed="false">ETH</button>
+    </div>
+    <button class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="status" id="status">Reading exchange data…</p>
+  <h1 id="finding">Where BTC carry is highest right now</h1>
+  <p id="sub" class="note">Annualised futures basis and perpetual funding, side by side across venues.</p>
+
+  <div class="hero">
+    <div class="chart">
+      <svg id="curve" role="img" aria-label="Annualised basis by days to expiry"></svg>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div>
+      <div class="kpis" id="kpis"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Dated futures: basis as a yearly rate</h2>
+    <p class="note">Tap a column to sort. The highlighted row is the highest annualised basis among contracts deep enough to pass the filter.</p>
+    <label class="f" for="oiFilter">Minimum open interest <select id="oiFilter"><option value="0">None</option><option value="1000000">$1m</option><option value="10000000" selected>$10m</option><option value="50000000">$50m</option></select></label>
+    <div class="scroll"><table id="futTable"></table></div>
+  </section>
+
+  <section>
+    <h2>Perpetual funding: the floating leg</h2>
+    <p class="note">Positive funding means longs pay shorts. Annualised assumes today's rate holds, which it rarely does.</p>
+    <div class="scroll"><table id="fundTable"></table></div>
+  </section>
+
+  <section class="cols">
+    <div class="fx">
+      <h2>Read it like FX forward points</h2>
+      <p>A future at <b>F</b> against the venue's index at <b>S</b> carries an implied rate, just as forward points imply a rate gap in USD/CNH:</p>
+      <p><code>annualised basis = (F ÷ S − 1) × 365 ÷ days</code></p>
+      <p>Buying spot and selling the future fixes that rate to expiry, before fees, margin and the cost of funding the spot. Perpetual funding is the floating version that resets every few hours.</p>
+    </div>
+    <div>
+      <h2>How the figures are built</h2>
+      <p class="note">Mark prices against each venue's own index. Days count to the 08:00 UTC expiry. Contracts within 3 days of expiry are left out, since a tiny price gap turns into a huge yearly number. Deribit, OKX and Binance dated futures here are coin-margined, so margin is held in BTC or ETH. Open interest is in US dollars as each venue reports it.</p>
+      <p class="note">For information only. Not investment advice.</p>
+    </div>
+  </section>
+
+  <footer id="foot">Public data from Deribit, OKX, Binance, Bybit and Bitget, read in your browser. No keys, read only.</footer>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const COLORS = {Deribit:'var(--c1)', OKX:'var(--c2)', Binance:'var(--c3)', Bybit:'var(--c4)', Bitget:'var(--c5)'};
+const VENUES = ['Binance','OKX','Deribit','Bybit','Bitget'];
+const MON = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd = s => Date.UTC(2000 + +s.slice(0,2), +s.slice(2,4) - 1, +s.slice(4,6), 8);
+const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+
+async function j(url){
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+  try { const r = await fetch(url, {signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+// ---- live readers: each returns {ts,index,margin,futures:[{name,expiry,mark,oiUsd}],perp:{name,rate,intervalH,next,mark,oiUsd}}
+const LIVE = {
+  async Binance(c){
+    const [p, d] = await Promise.all([
+      j(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${c}USDT`),
+      j(`https://dapi.binance.com/dapi/v1/premiumIndex?pair=${c}USD`)]);
+    const fut = d.filter(x => /_\d{6}$/.test(x.symbol)).map(x => ({name:x.symbol, expiry:ymd(x.symbol.slice(-6)), mark:+x.markPrice, oiUsd:null}));
+    return {ts:+p.time || Date.now(), index:+(d[0]?.indexPrice ?? p.indexPrice), margin:'coin', futures:fut,
+      perp:{name:`${c}USDT`, rate:+p.lastFundingRate, intervalH:8, next:+p.nextFundingTime, mark:+p.markPrice, oiUsd:null}};
+  },
+  async Deribit(c){
+    const r = (await j(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${c}&kind=future`)).result;
+    const perp = r.find(x => x.instrument_name.endsWith('PERPETUAL'));
+    const fut = r.filter(x => x !== perp).map(x => {
+      const m = x.instrument_name.match(/-(\d{1,2})([A-Z]{3})(\d{2})$/);
+      return m && {name:x.instrument_name, expiry:Date.UTC(2000 + +m[3], MON[m[2]], +m[1], 8), mark:x.mark_price, oiUsd:x.open_interest};
+    }).filter(Boolean);
+    const now = Date.now(), next = Math.ceil(now / 288e5) * 288e5;
+    return {ts:now, index:perp.estimated_delivery_price, margin:'coin', futures:fut,
+      perp:{name:perp.instrument_name, rate:perp.funding_8h, intervalH:8, next, mark:perp.mark_price, oiUsd:perp.open_interest}};
+  },
+  async OKX(c){
+    const b = 'https://www.okx.com/api/v5/';
+    const [mk, ix, oi, fr] = await Promise.all([
+      j(`${b}public/mark-price?instType=FUTURES&instFamily=${c}-USD`),
+      j(`${b}market/index-tickers?instId=${c}-USD`),
+      j(`${b}public/open-interest?instType=FUTURES&instFamily=${c}-USD`).catch(() => ({data:[]})),
+      j(`${b}public/funding-rate?instId=${c}-USDT-SWAP`)]);
+    const oim = Object.fromEntries(oi.data.map(x => [x.instId, +x.oiUsd]));
+    const re = new RegExp(`^${c}-USD-(\\d{6})$`);
+    const fut = mk.data.filter(x => re.test(x.instId)).map(x => ({name:x.instId, expiry:ymd(x.instId.slice(-6)), mark:+x.markPx, oiUsd:oim[x.instId] ?? null}));
+    const f = fr.data[0];
+    return {ts:+ix.data[0].ts, index:+ix.data[0].idxPx, margin:'coin', futures:fut,
+      perp:{name:f.instId, rate:+f.fundingRate, intervalH:((+f.nextFundingTime - +f.fundingTime) / 36e5) || 8, next:+f.fundingTime, mark:null, oiUsd:null}};
+  },
+  async Bybit(c){
+    const t = (await j(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${c}USDT`)).result.list[0];
+    let fut = [], index = null;
+    try {
+      const inv = (await j(`https://api.bybit.com/v5/market/tickers?category=inverse`)).result.list;
+      fut = inv.filter(x => x.symbol.startsWith(`${c}USD`) && +x.deliveryTime > 0)
+        .map(x => ({name:x.symbol, expiry:+x.deliveryTime, mark:+x.markPrice, oiUsd:num(x.openInterest)}));
+      index = num(inv.find(x => x.symbol === `${c}USD`)?.indexPrice);
+    } catch(e) {}
+    return {ts:Date.now(), index:index ?? +t.indexPrice, margin:'coin', futures:fut,
+      perp:{name:`${c}USDT`, rate:+t.fundingRate, intervalH:num(t.fundingIntervalHour) || 8, next:+t.nextFundingTime, mark:+t.markPrice, oiUsd:num(t.openInterestValue)}};
+  },
+  async Bitget(c){
+    const f = (await j(`https://api.bitget.com/api/v2/mix/market/current-fund-rate?symbol=${c}USDT&productType=USDT-FUTURES`)).data[0];
+    return {ts:Date.now(), index:null, margin:'usdt', futures:[],
+      perp:{name:`${c}USDT`, rate:+f.fundingRate, intervalH:+f.fundingRateInterval || 8, next:+f.nextUpdate, mark:null, oiUsd:null}};
+  }
+};
+
+let snap = null, state = {}, asset = 'BTC', sortKey = 'ann', sortDir = -1, timer = null;
+try { asset = localStorage.getItem('bfm-asset') || 'BTC'; const o = localStorage.getItem('bfm-minoi'); if (o) $('oiFilter').value = o; } catch(e) {}
+
+async function load(){
+  $('status').textContent = 'Reading exchange data…';
+  if (!snap) snap = await j('data.json').catch(() => null);
+  const jobs = [];
+  for (const c of ['BTC','ETH']) for (const v of VENUES) jobs.push(
+    LIVE[v](c).then(d => ({c, v, src:'live', d}))
+      .catch(() => snap?.[c]?.[v] ? {c, v, src:'snapshot', d:snap[c][v]} : {c, v, src:'down', d:null}));
+  const res = await Promise.all(jobs);
+  state = {BTC:{}, ETH:{}};
+  for (const r of res) state[r.c][r.v] = r;
+  render();
+  clearInterval(timer);
+  if (res.some(r => r.src === 'live')) timer = setInterval(load, 60000);
+}
+
+const fmtT = ms => new Date(ms).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+const pct = (x, d=2) => x == null || !isFinite(x) ? '–' : (x >= 0 ? '' : '−') + Math.abs(x).toFixed(d) + '%';
+const usd = (x, d=2) => x == null || !isFinite(x) ? '–' : (x < 0 ? '−' : '') + Math.abs(x).toLocaleString(undefined, {minimumFractionDigits:d, maximumFractionDigits:d});
+const mUsd = x => x == null ? '–' : '$' + (x / 1e6).toFixed(x >= 1e8 ? 0 : 1) + 'm';
+
+function rows(){
+  const out = [];
+  for (const v of VENUES){
+    const r = state[asset]?.[v]; if (!r?.d || !r.d.index) continue;
+    for (const f of r.d.futures){
+      const days = (f.expiry - r.d.ts) / 864e5;
+      if (days < 3 || !f.mark) continue;
+      out.push({venue:v, name:f.name, expiry:f.expiry, days, mark:f.mark, index:r.d.index, pts:f.mark - r.d.index,
+        ann:(f.mark / r.d.index - 1) * 365 / days * 100, oi:f.oiUsd, src:r.src});
+    }
+  }
+  return out;
+}
+function fundRows(){
+  return VENUES.map(v => {
+    const r = state[asset]?.[v]; if (!r?.d?.perp) return null;
+    const p = r.d.perp;
+    return {venue:v, name:p.name, rate:p.rate * 100, ih:p.intervalH, ann:p.rate * (24 / p.intervalH) * 365 * 100, next:p.next, src:r.src};
+  }).filter(Boolean);
+}
+
+function render(){
+  for (const a of ['BTC','ETH']) $('a' + a).setAttribute('aria-pressed', a === asset);
+  const all = Object.values(state[asset] || {});
+  const live = all.filter(r => r.src === 'live'), sn = all.filter(r => r.src === 'snapshot');
+  if (live.length) $('status').textContent = `Live · last read ${fmtT(Math.max(...live.map(r => r.d.ts)))} · updates every minute`;
+  else if (sn.length) $('status').textContent = `Live data didn't load here, so this is the saved snapshot from ${fmtT(snap.readAt)}. Tap Refresh to try again.`;
+  else $('status').textContent = 'No venue answered. Check the connection and tap Refresh.';
+  $('chips').innerHTML = VENUES.map(v => {
+    const r = state[asset]?.[v], s = r?.src || 'down';
+    const label = s === 'live' ? 'live' : s === 'snapshot' ? 'snapshot' : 'unavailable';
+    return `<span class="chip ${s === 'down' ? 'down' : ''}"><b>${esc(v)}</b> ${label}</span>`;
+  }).join('');
+
+  const fut = rows(), fr = fundRows();
+  const minOi = +$('oiFilter').value;
+  const shown = fut.filter(r => r.oi == null || r.oi >= minOi);
+  const best = shown.reduce((b, r) => !b || r.ann > b.ann ? r : b, null);
+  const bestF = fr.reduce((b, r) => !b || r.ann > b.ann ? r : b, null);
+  const idx = fut.length ? fut[0].index : null;
+
+  $('finding').textContent = best
+    ? `${asset} carry is highest in ${best.venue}'s ${new Date(best.expiry).toLocaleDateString([], {month:'short', year:'numeric', timeZone:'UTC'})} future, at ${pct(best.ann)} a year`
+    : `No dated ${asset} futures to compare right now`;
+  $('sub').textContent = bestF
+    ? `The richest perpetual is ${bestF.venue} at ${pct(bestF.ann)} annualised. Dated futures lock a rate to expiry; funding floats.`
+    : 'Annualised futures basis and perpetual funding, side by side across venues.';
+
+  const near = shown.filter(r => r.days < 45).sort((a, b) => b.ann - a.ann)[0];
+  $('kpis').innerHTML = [
+    ['Best dated basis', best ? pct(best.ann) : '–', best ? `${best.venue} ${best.name}, ${Math.round(best.days)} days` : '', true],
+    ['Best perp funding', bestF ? pct(bestF.ann) : '–', bestF ? `${bestF.venue}, ${pct(bestF.rate, 4)} per ${bestF.ih}h` : ''],
+    ['Front month', near ? pct(near.ann) : '–', near ? `${near.venue} ${near.name}` : 'none under 45 days'],
+    [`${asset} index`, idx ? '$' + usd(idx, asset === 'BTC' ? 0 : 2) : '–', fut.length ? `${fut[0].venue} index` : '']
+  ].map(([k, v, s, hot]) => `<div class="kpi"><small>${esc(k)}</small><div class="big ${hot ? 'hotv' : ''}">${esc(v)}</div><small>${esc(s)}</small></div>`).join('');
+
+  // futures table
+  const cols = [['venue','Venue'],['name','Contract'],['days','Days'],['mark','Mark'],['index','Index'],['pts','Basis pts'],['ann','Annualised'],['oi','Open int.']];
+  const sorted = [...shown].sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    return (typeof x === 'string' ? x.localeCompare(y) : (x ?? -Infinity) - (y ?? -Infinity)) * sortDir;
+  });
+  const dp = asset === 'BTC' ? 1 : 2;
+  $('futTable').innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th ${k === sortKey ? `aria-sort="${sortDir > 0 ? 'ascending' : 'descending'}"` : ''}><button data-k="${k}">${l}</button></th>`).join('')}</tr></thead><tbody>${
+    sorted.map(r => `<tr class="${r === best ? 'best' : ''}"><td>${esc(r.venue)}${r.src === 'snapshot' ? '*' : ''}</td><td class="name">${esc(r.name)}</td><td>${Math.round(r.days)}</td><td>${usd(r.mark, dp)}</td><td>${usd(r.index, dp)}</td><td class="${r.pts < 0 ? 'neg' : ''}">${usd(r.pts, dp)}</td><td class="${r.ann < 0 ? 'neg' : ''}">${pct(r.ann)}</td><td>${mUsd(r.oi)}</td></tr>`).join('')
+    || `<tr><td colspan="8">No dated futures available.</td></tr>`}</tbody>`;
+
+  $('fundTable').innerHTML = `<thead><tr><th>Venue</th><th>Perpetual</th><th>Rate</th><th>Every</th><th>Annualised</th><th>Next payment</th></tr></thead><tbody>${
+    [...fr].sort((a, b) => b.ann - a.ann).map(r => `<tr class="${r === bestF ? 'best' : ''}"><td>${esc(r.venue)}${r.src === 'snapshot' ? '*' : ''}</td><td class="name">${esc(r.name)}</td><td class="${r.rate < 0 ? 'neg' : ''}">${pct(r.rate, 4)}</td><td>${r.ih}h</td><td class="${r.ann < 0 ? 'neg' : ''}">${pct(r.ann)}</td><td>${r.next ? fmtT(r.next) : '–'}</td></tr>`).join('')
+    || `<tr><td colspan="6">No funding data available.</td></tr>`}</tbody>`;
+  $('foot').textContent = (all.some(r => r.src === 'snapshot') ? '* from the saved snapshot. ' : '') + 'Public data from Deribit, OKX, Binance, Bybit and Bitget. No keys, read only. Times are in your local time.';
+
+  drawChart(shown, fr);
+}
+
+function drawChart(fut, fr){
+  const svg = $('curve'), W = svg.clientWidth || 600, H = svg.clientHeight || 300;
+  const m = {l:44, r:16, t:16, b:34};
+  const pts = fut.map(r => [r.days, r.ann]).concat(fr.map(r => [0, r.ann]));
+  if (!pts.length){ svg.innerHTML = ''; return; }
+  const xMax = Math.max(30, ...pts.map(p => p[0])) * 1.04;
+  let yMin = Math.min(0, ...pts.map(p => p[1])), yMax = Math.max(1, ...pts.map(p => p[1]));
+  const pad = (yMax - yMin) * .12; yMin -= yMin < 0 ? pad : 0; yMax += pad;
+  const X = d => m.l + d / xMax * (W - m.l - m.r), Y = v => H - m.b - (v - yMin) / (yMax - yMin) * (H - m.t - m.b);
+  const step = [0.25,0.5,1,2,2.5,5,10,20].find(s => (yMax - yMin) / s <= 6) || 25;
+  let g = '';
+  for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step)
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${Math.abs(v) < 1e-9 ? 'stroke-width="2"' : ''}/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${+v.toFixed(2)}%</text>`;
+  const xs = xMax > 400 ? 90 : xMax > 150 ? 60 : 30;
+  for (let d = 0; d <= xMax; d += xs) g += `<text x="${X(d)}" y="${H - m.b + 18}" text-anchor="middle">${d === 0 ? 'perp' : d + 'd'}</text>`;
+  g += `<text x="${W - m.r}" y="${H - 4}" text-anchor="end">days to expiry</text>`;
+  const used = [];
+  for (const v of VENUES){
+    const rs = fut.filter(r => r.venue === v).sort((a, b) => a.days - b.days);
+    const f = fr.find(r => r.venue === v);
+    if (!rs.length && !f) continue;
+    used.push(v);
+    const col = COLORS[v];
+    if (rs.length > 1) g += `<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${rs.map(r => `${X(r.days)},${Y(r.ann)}`).join(' ')}"/>`;
+    g += rs.map(r => `<circle cx="${X(r.days)}" cy="${Y(r.ann)}" r="4" fill="${col}"><title>${esc(v + ' ' + r.name + ': ' + pct(r.ann))}</title></circle>`).join('');
+    if (f) g += `<circle cx="${X(0)}" cy="${Y(f.ann)}" r="5" fill="var(--panel)" stroke="${col}" stroke-width="2.5"><title>${esc(v + ' perp funding: ' + pct(f.ann))}</title></circle>`;
+  }
+  svg.innerHTML = g;
+  $('legend').innerHTML = used.map(v => `<span><i style="background:${COLORS[v]}"></i>${esc(v)}</span>`).join('') + '<span>○ perp funding, ● dated future</span>';
+}
+
+$('aBTC').onclick = () => { asset = 'BTC'; try { localStorage.setItem('bfm-asset', asset); } catch(e) {} render(); };
+$('aETH').onclick = () => { asset = 'ETH'; try { localStorage.setItem('bfm-asset', asset); } catch(e) {} render(); };
+$('refresh').onclick = load;
+$('oiFilter').onchange = () => { try { localStorage.setItem('bfm-minoi', $('oiFilter').value); } catch(e) {} render(); };
+$('futTable').addEventListener('click', e => {
+  const k = e.target.closest('button')?.dataset.k; if (!k) return;
+  sortDir = k === sortKey ? -sortDir : (['venue','name','days'].includes(k) ? 1 : -1); sortKey = k; render();
+});
+const ro = new ResizeObserver(() => { if (state[asset]) drawChart(rows().filter(r => r.oi == null || r.oi >= +$('oiFilter').value), fundRows()); });
+ro.observe($('curve'));
+load();
+}
+</script>
+</body>
+</html>
